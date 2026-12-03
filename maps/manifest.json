@@ -509,12 +509,6 @@
   "icon-d2/t2m_wind10m": {
    "file": "icon-d2/t2m_wind10m.mp4",
    "steps": [
-    6,
-    7,
-    8,
-    9,
-    10,
-    11,
     12,
     13,
     14,
@@ -557,10 +551,16 @@
     51,
     52,
     53,
-    54
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60
    ],
-   "run": "2026120218",
-   "end": 54
+   "run": "2026120300",
+   "end": 60
   },
   "opencharts_central_europe/t2m_wind10m": {
    "file": "opencharts_central_europe/t2m_wind10m.mp4",
@@ -637,12 +637,6 @@
   "chmi-aladin/t2m_wind10m": {
    "file": "chmi-aladin/t2m_wind10m.mp4",
    "steps": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
     6,
     7,
     8,
@@ -709,20 +703,20 @@
     69,
     70,
     71,
-    72
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78
    ],
-   "run": "2026120212",
-   "end": 72
+   "run": "2026120218",
+   "end": 78
   },
   "icon-d2/mountain_2000": {
    "file": "icon-d2/mountain_2000.mp4",
    "steps": [
-    6,
-    7,
-    8,
-    9,
-    10,
-    11,
     12,
     13,
     14,
@@ -765,10 +759,16 @@
     51,
     52,
     53,
-    54
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60
    ],
-   "run": "2026120218",
-   "end": 54
+   "run": "2026120300",
+   "end": 60
   },
   "opencharts_central_europe/mountain_2000": {
    "file": "opencharts_central_europe/mountain_2000.mp4",
@@ -845,12 +845,6 @@
   "icon-d2/weather_summary": {
    "file": "icon-d2/weather_summary.mp4",
    "steps": [
-    7,
-    8,
-    9,
-    10,
-    11,
-    12,
     13,
     14,
     15,
@@ -892,10 +886,16 @@
     51,
     52,
     53,
-    54
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60
    ],
-   "run": "2026120218",
-   "end": 54
+   "run": "2026120300",
+   "end": 60
   },
   "opencharts_central_europe/weather_summary": {
    "file": "opencharts_central_europe/weather_summary.mp4",
@@ -971,12 +971,6 @@
   "chmi-aladin/weather_summary": {
    "file": "chmi-aladin/weather_summary.mp4",
    "steps": [
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
     7,
     8,
     9,
@@ -1042,20 +1036,20 @@
     69,
     70,
     71,
-    72
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78
    ],
-   "run": "2026120212",
-   "end": 72
+   "run": "2026120218",
+   "end": 78
   },
   "icon-d2/wind10m": {
    "file": "icon-d2/wind10m.mp4",
    "steps": [
-    7,
-    8,
-    9,
-    10,
-    11,
-    12,
     13,
     14,
     15,
@@ -1097,10 +1091,16 @@
     51,
     52,
     53,
-    54
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60
    ],
-   "run": "2026120218",
-   "end": 54
+   "run": "2026120300",
+   "end": 60
   },
   "opencharts_central_europe/wind10m": {
    "file": "opencharts_central_europe/wind10m.mp4",
@@ -1176,12 +1176,6 @@
   "chmi-aladin/wind10m": {
    "file": "chmi-aladin/wind10m.mp4",
    "steps": [
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
     7,
     8,
     9,
@@ -1247,10 +1241,16 @@
     69,
     70,
     71,
-    72
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78
    ],
-   "run": "2026120212",
-   "end": 72
+   "run": "2026120218",
+   "end": 78
   },
   "opencharts_central_europe/inversion": {
    "file": "opencharts_central_europe/inversion.mp4",
@@ -1327,12 +1327,6 @@
   "icon-d2/snow_line": {
    "file": "icon-d2/snow_line.mp4",
    "steps": [
-    7,
-    8,
-    9,
-    10,
-    11,
-    12,
     13,
     14,
     15,
@@ -1374,10 +1368,16 @@
     51,
     52,
     53,
-    54
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60
    ],
-   "run": "2026120218",
-   "end": 54
+   "run": "2026120300",
+   "end": 60
   },
   "opencharts_central_europe/snow_line": {
    "file": "opencharts_central_europe/snow_line.mp4",
@@ -1454,12 +1454,6 @@
   "chmi-aladin/snow_line": {
    "file": "chmi-aladin/snow_line.mp4",
    "steps": [
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
     7,
     8,
     9,
@@ -1525,10 +1519,16 @@
     69,
     70,
     71,
-    72
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78
    ],
-   "run": "2026120212",
-   "end": 72
+   "run": "2026120218",
+   "end": 78
   }
  },
  "series": {
@@ -1538,7 +1538,7 @@
   },
   "t2m": {
    "file": "austria/t2m.json",
-   "version": "2026120212-2026120218-at-hu"
+   "version": "2026120212-2026120300-at-hu"
   },
   "td2m": {
    "file": "austria/td2m.json",
@@ -1586,7 +1586,7 @@
   },
   "t2m_aladin": {
    "file": "austria/t2m_aladin.json",
-   "version": "2026120212-hu"
+   "version": "2026120218-hu"
   }
  }
 }
