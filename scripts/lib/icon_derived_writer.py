@@ -17,8 +17,8 @@ from .forecast_grib import ForecastGrib
 from .missing_field_error import MissingFieldError
 from .missing_values import encode
 
-# DWD folder whose files set the steps of the derived fields: one wet-bulb message per file of it.
-SOURCE_FOLDER = "t_2m"
+# DWD folder (as in the URL) whose files set the steps of the derived fields: one wet-bulb message per file of it.
+SOURCE_FOLDER = "T_2M"
 
 
 class IconDerivedWriter:
@@ -27,7 +27,7 @@ class IconDerivedWriter:
     @staticmethod
     def expected(urls: list[str]) -> int:
         """Derived messages of a run with these file URLs: one per file of SOURCE_FOLDER."""
-        return sum(1 for url in urls if url.endswith(f"_{SOURCE_FOLDER}.grib2.bz2"))
+        return sum(1 for url in urls if f"/{SOURCE_FOLDER}/r/" in url)
 
     @staticmethod
     def append(path: Path) -> int:

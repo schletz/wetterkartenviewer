@@ -126,7 +126,7 @@ liest den Index und holt die passenden Byte-Bereiche.
 
 ### ICON-D2 (GRIB)
 
-- Download: https://opendata.dwd.de/weather/nwp/icon-d2/grib/
+- Download: https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p/
 
 ### CHMI ALADIN (GRIB)
 

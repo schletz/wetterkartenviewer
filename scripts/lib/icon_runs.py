@@ -2,41 +2,36 @@
 
 import re
 import time
-from datetime import datetime
+from urllib.parse import unquote
 
 import requests
 
 from .icon_run import IconRun
 
-BASE_URL = "https://opendata.dwd.de/weather/nwp/icon-d2/grib/"
-# One folder per run hour, each holding the newest run of that hour; the model starts every 3 h.
-RUN_HOURS = tuple(f"{hour:02d}" for hour in range(0, 24, 3))
+BASE_URL = "https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p/"
 MAX_STEP = 48
 TIMEOUT_S = 30
 # The server now and then resets a connection; a listing is requested again after 10 s, then 20 s.
 RETRIES = 3
 RETRY_DELAY = 10
-# "<a href="clct/">clct/</a>   31-Oct-2026 07:22:12   -" in the nginx listings.
-FOLDER = re.compile(r'<a href="([^"/]+)/">[^<]*</a>\s+(\d{2}-\w{3}-\d{4} \d{2}:\d{2}:\d{2})')
-# icon-d2_germany_icosahedral_single-level_2026103106_012_2d_clct.grib2.bz2; the level is "2d" for
-# single level fields, "0" for time invariant ones, hPa on pressure levels, a number on model levels.
-FILE = re.compile(r'href="(icon-d2_germany_icosahedral_[a-z-]+_(\d{10})_(\d{3})_([0-9a-z]+)_[^"]+\.grib2\.bz2)"')
-# Level of a parameter given without "@<level>".
-SINGLE_LEVEL, TIME_INVARIANT = "2d", "0"
+# '<a href="2026-12-06T21%3A00/">' (run folder) in the nginx listings.
+RUN_FOLDER = re.compile(r'href="(\d{4}-\d{2}-\d{2}T\d{2}(?:%3A|:)\d{2})/"')
+# '<a href="PT012H00M.grib2">': the step in whole hours; the quarter-hour files of tot_prec (PT012H15M) are skipped.
+FILE = re.compile(r'href="PT(\d{3})H00M\.grib2"')
+STEP_FILE = "PT{step:03d}H00M.grib2"
 
 
 class IconRuns:
     """Finds the newest complete ICON-D2 run of a set of parameters (raw icosahedral grid).
 
-    The time stamps of the run folders (00/, 03/ ...) never change; those
-    of the parameter folders inside do, whenever a run is written. Their
-    maximum per run folder orders the runs by age. A run counts once every
-    forecast parameter reaches T+48; the newest folder may still be written,
-    then the one before is taken.
+    Every run has its own folder (<param>/r/<YYYY-MM-DDTHH:MM>/s/ for fields on one level, with
+    lvt1/100/lv1/<Pa>/ before r/ on pressure levels), so the folders of
+    different runs never mix. A run counts once every forecast parameter
+    reaches T+48; the newest run may still be written, then the one before is taken.
     """
 
     def __init__(self, forecast_params: tuple[str, ...], static_params: tuple[str, ...]):
-        """Parameters as named by the folders, e.g. "clct", "tot_prec", with "@<hPa>" on pressure levels ("t@850").
+        """Parameters as named by DWD in lower case, e.g. "clct", "tot_prec", with "@<hPa>" on pressure levels ("t@850").
 
         Static parameters are time invariant.
         """
@@ -48,10 +43,10 @@ class IconRuns:
         Raises:
             RuntimeError: if no run folder holds a complete run.
         """
-        for hour in sorted(RUN_HOURS, key=self._folder_time, reverse=True):
-            run = self.complete_run(hour)
-            if run is not None:
-                return run
+        for run in self._published_runs():
+            found = self.complete_run(run)
+            if found is not None:
+                return found
         raise RuntimeError(f"no complete ICON-D2 run on {BASE_URL}")
 
     def run(self, run: str) -> IconRun:
@@ -60,69 +55,64 @@ class IconRuns:
         Raises:
             RuntimeError: if the run is no longer (or not yet completely) published.
         """
-        found = self.complete_run(run[8:10])
-        if found is None or found.run != run:
+        found = self.complete_run(run) if run in self._published_runs() else None
+        if found is None:
             raise RuntimeError(f"ICON-D2 run {run} is not (or no longer) completely published")
         return found
 
-    def complete_run(self, hour: str) -> IconRun | None:
-        """The run in the folder of one run hour, or None while it is incomplete."""
-        params = (*self.static_params, *self.forecast_params)
-        listings = {}
-        files = {}
-        for param in params:
-            folder, level = self._split(param)
-            if folder not in listings:
-                listings[folder] = self._files(hour, folder)
-            files[param] = [(run, step, name) for run, step, file_level, name in listings[folder] if file_level == level]
-        runs = {run for listed in files.values() for run, _, _ in listed}
-        if len(runs) != 1:
-            # Old and new run side by side while the folder is rewritten, or no files at all.
+    def complete_run(self, run: str) -> IconRun | None:
+        """The run YYYYMMDDHH, or None while it is incomplete."""
+        # The forecast parameters first: a run still being written fails there with few requests.
+        steps = {}
+        for param in self.forecast_params:
+            steps[param] = self._steps(run, param)
+            # DWD writes the steps in order, so a parameter with T+48 is complete.
+            if not steps[param] or max(steps[param]) < MAX_STEP:
+                return None
+        static = [self.url(run, param, 0) for param in self.static_params]
+        if any(not self._steps(run, param) for param in self.static_params):
             return None
-        run = runs.pop()
-        # DWD writes the steps in order, so a parameter with T+48 is complete.
-        if any(not files[p] for p in params) or any(
-                max(step for _, step, _ in files[p]) < MAX_STEP for p in self.forecast_params):
-            return None
-        url = lambda param, name: f"{BASE_URL}{hour}/{self._split(param)[0]}/{name}"  # noqa: E731
-        static = [url(p, name) for p in self.static_params for _, _, name in files[p]]
-        steps = sorted((step, params.index(p), url(p, name)) for p in self.forecast_params
-                       for step, name in self._every_step(run, files[p]))
-        return IconRun(run, tuple(static + [u for _, _, u in steps]))
+        files = sorted((step, order, self.url(run, param, step)) for order, param in enumerate(self.forecast_params)
+                       for step in range(min(steps[param]), MAX_STEP + 1))
+        # A step missing in a listing stays in the list: the download gets a 404 and IconDownloader writes a placeholder.
+        return IconRun(run, tuple(static + [url for _, _, url in files]))
+
+    @classmethod
+    def url(cls, run: str, param: str, step: int) -> str:
+        """URL of the file of a parameter at a step in a run (YYYYMMDDHH)."""
+        return f"{cls._folder(run, param)}{STEP_FILE.format(step=step)}"
 
     @staticmethod
-    def _every_step(run: str, listed: list[tuple[str, int, str]]) -> list[tuple[int, str]]:
-        """(step, file name) from the first listed step to T+48, also for steps missing in the listing.
+    def _runs_folder(param: str) -> str:
+        """URL of the folder with one subfolder per run of a parameter."""
+        name, _, level = param.partition("@")
+        # Pressure levels are named in Pa on the server; lvt1/100 is the GRIB2 level type "isobaric".
+        where = f"lvt1/100/lv1/{int(level) * 100}/" if level else ""
+        return f"{BASE_URL}{name.upper()}/{where}r/"
 
-        DWD now and then lacks a single file; its name follows from another
-        step, the download gets a 404 and IconDownloader writes a placeholder.
-        """
-        steps = {step: name for _, step, name in listed}
-        first, name = min(steps), steps[min(steps)]
-        return [(step, steps.get(step) or name.replace(f"_{run}_{first:03d}_", f"_{run}_{step:03d}_"))
-                for step in range(first, MAX_STEP + 1)]
+    @classmethod
+    def _folder(cls, run: str, param: str) -> str:
+        """URL of the folder with the step files of a parameter in a run (YYYYMMDDHH)."""
+        return f"{cls._runs_folder(param)}{run[:4]}-{run[4:6]}-{run[6:8]}T{run[8:10]}:00/s/"
 
-    def _split(self, param: str) -> tuple[str, str]:
-        """(folder, level in the file name) of a parameter."""
-        folder, _, level = param.partition("@")
-        return folder, level or (TIME_INVARIANT if param in self.static_params else SINGLE_LEVEL)
-
-    def _folder_time(self, hour: str) -> datetime:
-        """Newest time stamp of the parameter folders of a run folder; the oldest possible if unreadable."""
+    def _published_runs(self) -> list[str]:
+        """The runs (YYYYMMDDHH) whose folder exists for the first forecast parameter, newest first."""
         try:
-            listing = self._listing(f"{BASE_URL}{hour}/")
-        except requests.RequestException:
-            return datetime.min
-        wanted = {self._split(param)[0] for param in (*self.static_params, *self.forecast_params)}
-        times = [datetime.strptime(stamp, "%d-%b-%Y %H:%M:%S") for name, stamp in FOLDER.findall(listing)
-                 if name in wanted]
-        return max(times, default=datetime.min)
+            listing = self._listing(self._runs_folder(self.forecast_params[0]))
+        except requests.RequestException as error:
+            raise RuntimeError(f"cannot list the ICON-D2 runs: {error}") from error
+        stamps = (unquote(stamp) for stamp in RUN_FOLDER.findall(listing))
+        return sorted((re.sub(r"[-T:]", "", stamp)[:10] for stamp in stamps), reverse=True)
 
-    @staticmethod
-    def _files(hour: str, folder: str) -> list[tuple[str, int, str, str]]:
-        """(run, step, level, file name) of the icosahedral files in a parameter folder of a run folder."""
-        listing = IconRuns._listing(f"{BASE_URL}{hour}/{folder}/")
-        return [(run, int(step), level, name) for name, run, step, level in FILE.findall(listing)]
+    def _steps(self, run: str, param: str) -> list[int]:
+        """The whole-hour steps listed for a parameter in a run; empty if its folder does not exist."""
+        try:
+            listing = self._listing(self._folder(run, param))
+        except requests.HTTPError as error:
+            if error.response is not None and error.response.status_code == 404:
+                return []
+            raise
+        return [int(step) for step in FILE.findall(listing)]
 
     @staticmethod
     def _listing(url: str) -> str:
@@ -136,8 +126,9 @@ class IconRuns:
                 response = requests.get(url, timeout=TIMEOUT_S)
                 response.raise_for_status()
                 break
-            except requests.RequestException:
-                if attempt == RETRIES:
+            except requests.RequestException as error:
+                # A folder that does not exist will not appear within seconds.
+                if attempt == RETRIES or (isinstance(error, requests.HTTPError) and error.response.status_code == 404):
                     raise
                 time.sleep(RETRY_DELAY * attempt)
         return response.text

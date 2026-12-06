@@ -711,8 +711,8 @@ Fields lost on the server get a placeholder: a copy of the same field at another
 
 ### ICON-D2 file
 
-Source `https://opendata.dwd.de/weather/nwp/icon-d2/grib/<HH>/<folder>/`, one bz2 file per run, parameter, level and step, no auth.
-A run every 3 h, hourly to T+48; each hour folder holds only its newest run, so ≈ 1 day is available.
+Source `https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p/<PARAM>/[lvt1/100/lv1/<Pa>/]r/<YYYY-MM-DDTHH:00>/s/PT<SSS>H00M.grib2` (new naming scheme since DWD left `…/icon-d2/grib/<HH>/` in late 2026), one CCSDS packed file per run, parameter, level and step, no bz2, no auth.
+A run every 3 h, hourly to T+48; the server keeps ≈ 1 day (8 runs).
 Fields stay on the icosahedral grid (542 040 cells, 1-D arrays; boundary zone without values = NaN), in simple packing with DWD's 16 bits per value (see *IconDownloader*).
 
 | DWD parameter | Index name (`ICON_NAMES` alias) | Content | Steps |
@@ -1090,46 +1090,46 @@ Appends one `wbt` per step of `2t` (template `2t`, keeps its 16-bit simple packi
 
 | Field / method | Summary |
 | --- | --- |
-| `SOURCE_FOLDER = "t_2m"` | `expected(urls)` counts its files: one derived message per `t_2m` file |
+| `SOURCE_FOLDER = "T_2M"` | `expected(urls)` counts its files: one derived message per `T_2M` file |
 | `append(path) -> int` | index the joined file, append, return the count |
 
 ### IconRuns, IconRun (icon_runs.py, icon_run.py)
 
-Hour folder time stamps never change, the parameter folders inside change with every run; their newest time stamp orders the hour folders by age (`_folder_time`, error → `datetime.min`).
-A folder is complete if every parameter listing shows exactly one run and every forecast parameter has step 48 (DWD writes steps in order); else `latest` takes the next older folder.
-Parameters are DWD folder names, `<folder>@<hPa>` on pressure levels; each folder is listed once per hour folder and its files filtered by the level token. A run costs 8 hour-folder listings + 20 parameter listings per checked folder.
+Every run has its own folder per parameter; `_published_runs` lists those of the first forecast parameter, newest first.
+A run is complete if every forecast parameter has step 48 (DWD writes steps in order) and every static parameter its step 0; else `latest` takes the next older run. The forecast parameters are checked first and the check stops at the first failure.
+Parameters are given in lower case (`clct`, `t@850`) and upper-cased for the URL; `@<hPa>` becomes `lvt1/100/lv1/<hPa×100>/`. A run costs 1 run listing + one listing per parameter (stopping early on an incomplete run).
 `IconRun` (frozen dataclass): `run: str`, `urls: tuple[str, ...]` — static fields first, then by (step, parameter order).
 
 | Field | Meaning |
 | --- | --- |
-| `BASE_URL`, `RUN_HOURS` (`00`…`21`), `MAX_STEP = 48`, `TIMEOUT_S = 30` | |
-| `RETRIES = 3`, `RETRY_DELAY = 10` s × attempt | per listing; DWD now and then resets a connection (`ConnectionResetError`) |
-| `FOLDER`, `FILE` | regexes on the nginx listing and on `…_icosahedral_…_<run>_<step>_<level>_….grib2.bz2`; a changed listing format means no run is found |
-| `SINGLE_LEVEL, TIME_INVARIANT = '2d', '0'` | level token without `@` |
+| `BASE_URL`, `MAX_STEP = 48`, `TIMEOUT_S = 30` | |
+| `RETRIES = 3`, `RETRY_DELAY = 10` s × attempt | per listing; DWD now and then resets a connection (`ConnectionResetError`); a 404 is not retried |
+| `RUN_FOLDER`, `FILE` | regexes on the nginx listing: run folder `2026-12-06T21%3A00/` and step file `PT<SSS>H00M.grib2` (quarter-hour files of `tot_prec` do not match); a changed listing format means no run is found |
 
 | Method | Summary |
 | --- | --- |
 | `latest() -> IconRun` | newest complete run |
-| `run(run) -> IconRun` | given run if its folder still holds it complete, else `RuntimeError` |
-| `complete_run(hour) -> IconRun \| None` | |
-| `_every_step(run, listed)` | every step from the first listed to 48, also those missing in the listing (they end as 404 and placeholders) |
-| `_split(param)`, `_files(hour, folder)` | `t@850` → (`t`, `850`); a listing still failing after the retries raises `requests.RequestException` |
-| `_listing(url) -> str` | HTML of a listing with retries, used by `_files` and `_folder_time` |
+| `run(run) -> IconRun` | given run if the server still holds it complete, else `RuntimeError` |
+| `complete_run(run) -> IconRun \| None` | |
+| `url(run, param, step)` | file URL |
+| `_steps(run, param)` | whole-hour steps in the listing, `[]` if the folder does not exist; `complete_run` lists every step from the first listed to 48, also those missing in the listing (they end as 404 and placeholders) |
+| `_runs_folder(param)`, `_folder(run, param)` | URL of the run folders / of the step files |
+| `_listing(url) -> str` | HTML of a listing with retries, used by `_steps` and `_published_runs` |
 
 ### IconDownloader (icon_downloader.py)
 
-Keeps only messages on whole hours (`endStep` in minutes divisible by 60): `tot_prec` files also hold quarter-hour sums that `ForecastGrib` could not tell apart in hours. After that every file yields exactly one message.
+Every file holds one message; the quarter-hour files of `tot_prec` are not in the URL list (`IconRuns` skips them), because `ForecastGrib` could not tell them apart in hours.
 An existing raw file counts as complete (resume, not re-checked; `join` checks it).
 Raw files stay as DWD delivers them (`grid_ccsds`); `join` writes every message in `grid_simple` with the same 16 bits (`_uncompressed`): 1.12 MB instead of ≈ 0.75 MB per message, 3.3 instead of 6.4 ms to decode, decoded values and missing points identical on all 1277 messages of run 2026110909. Setting `packingType` alone keeps the compressed bytes of the data section and gives a message that cannot be decoded, so the values are written again.
 
 | Field | Meaning |
 | --- | --- |
 | `RETRIES = 3`, `RETRY_DELAY = 10` s × attempt, `TIMEOUT_S = 60` | then placeholder |
-| `STEP` | regex `_<run>_<SSS>_`: step of a placeholder; the name without it identifies the field |
+| `STEP` | regex `/PT<SSS>H00M.grib2` at the end of a URL: step of a placeholder; the URL without it identifies the field |
 
 | Method | Summary |
 | --- | --- |
-| `fetch(url) -> Path \| None` | download, bz2 decompress, filter, write via `.part`; None after 404, network, bz2 or GRIB errors on the last attempt |
+| `fetch(url) -> Path \| None` | download, check that a message decodes, write via `.part`; None after 404, network or GRIB errors on the last attempt |
 | `join(urls, raw_files, target) -> int` | concatenate in URL order, uncompressed; a None or damaged file becomes a placeholder from the same field at another step; without template it is left out (count mismatch → exit 1) |
 
 ### AladinRuns (aladin_runs.py)

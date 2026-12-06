@@ -1,6 +1,5 @@
-"""Download the bz2 files of one ICON-D2 run and join them into a single GRIB2 file."""
+"""Download the files of one ICON-D2 run and join them into a single GRIB2 file."""
 
-import bz2
 import re
 import sys
 import time
@@ -11,21 +10,21 @@ import numpy as np
 import requests
 
 from .forecast_writer import message_spans, read_message
+from .icon_runs import BASE_URL
 from .missing_values import encode, missing_message
 
 RETRIES = 3
 RETRY_DELAY = 10
 TIMEOUT_S = 60
-# Step in a DWD file name: icon-d2_germany_icosahedral_single-level_2026103109_012_2d_clct.grib2
-STEP = re.compile(r"_\d{10}_(\d{3})_")
+# Step in a DWD file URL: .../p/T_2M/r/2026-12-06T21:00/s/PT012H00M.grib2
+STEP = re.compile(r"/PT(\d{3})H00M\.grib2$")
 
 
 class IconDownloader:
-    """Fetches the files of a run into a raw folder, keeping only messages on whole hours.
+    """Fetches the files of a run into a raw folder; each holds one message.
 
-    tot_prec files also hold the sums at :15, :30 and :45 of the hour
-    before; the charts use hourly steps only, and ForecastGrib indexes
-    steps in hours. A raw file that exists was written via .part, so an
+    The server delivers CCSDS packed GRIB2 without further compression.
+    A raw file that exists was written via .part, so an
     interrupted call can simply be repeated. A file the server lacks or
     delivers damaged becomes a placeholder with missing values when the
     files are joined. The joined file is packed without compression: it
@@ -36,11 +35,12 @@ class IconDownloader:
         self.raw_dir = raw_dir
 
     def raw_file(self, url: str) -> Path:
-        """Raw file of a URL in the raw folder."""
-        return self.raw_dir / url.rsplit("/", 1)[1].removesuffix(".bz2")
+        """Raw file of a URL in the raw folder, named by parameter, level, run and step."""
+        # .../p/T/lvt1/100/lv1/85000/r/2026-12-06T21:00/s/PT003H00M.grib2 -> T_lvt1_100_lv1_85000_r_2026-12-06T21-00_s_PT003H00M.grib2
+        return self.raw_dir / url.removeprefix(BASE_URL).replace(":", "-").replace("/", "_")
 
     def fetch(self, url: str) -> Path | None:
-        """Raw GRIB2 file of one URL with the hourly messages, downloaded unless it is already there;
+        """Raw GRIB2 file of one URL, downloaded unless it is already there;
         None if the server lacks the file or it stays damaged after the last attempt."""
         target = self.raw_file(url)
         if target.exists():
@@ -50,29 +50,18 @@ class IconDownloader:
             try:
                 response = requests.get(url, timeout=TIMEOUT_S)
                 response.raise_for_status()
-                part.write_bytes(bz2.decompress(response.content))
-                hourly = [message for message in map(read_message, message_spans(part)) if self._on_full_hour(message)]
+                part.write_bytes(response.content)
+                if not self._messages(part):
+                    raise ValueError("no intact GRIB message")
                 break
-            except (requests.RequestException, OSError, ValueError, EOFError, eccodes.CodesInternalError) as error:
+            except (requests.RequestException, OSError, ValueError, eccodes.CodesInternalError) as error:
                 if attempt == RETRIES:
                     print(f"warning: {target.name}: {error}", file=sys.stderr, flush=True)
                     part.unlink(missing_ok=True)
                     return None
                 time.sleep(RETRY_DELAY * attempt)
-        part.write_bytes(b"".join(hourly))
         part.replace(target)
         return target
-
-    @staticmethod
-    def _on_full_hour(message: bytes) -> bool:
-        """Whether the step of a message is a whole number of hours (time invariant fields: 0)."""
-        gid = eccodes.codes_new_from_message(message)
-        try:
-            # "12" in hours, or minutes with a unit: "0m" (time invariant), "675m" (11:15).
-            step = eccodes.codes_get_string(gid, "endStep")
-        finally:
-            eccodes.codes_release(gid)
-        return not step.endswith("m") or int(step[:-1]) % 60 == 0
 
     @staticmethod
     def _uncompressed(message: bytes) -> bytes:
@@ -95,7 +84,7 @@ class IconDownloader:
         """
         intact = [raw is not None and bool(self._messages(raw)) for raw in raw_files]
         # Field of a file: its name without the step; the first intact file of a field is the template.
-        field = lambda url: STEP.sub("_", url.rsplit("/", 1)[1], count=1)  # noqa: E731
+        field = lambda url: STEP.sub("/", url)  # noqa: E731
         templates = {}
         for url, raw, ok in zip(urls, raw_files, intact):
             if ok:

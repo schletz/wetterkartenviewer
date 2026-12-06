@@ -33,10 +33,10 @@ onto the chart pixels (lib/triangle_grid.py). Parameters, as named by DWD
 Parameters on pressure levels are written "<folder>@<hPa>" (FORECAST_PARAMS). A run
 is about 1326 files and, packed without compression, 1.5 GB as GRIB.
 
-Without --run the newest complete run is taken: the run folders (00/ ... 21/)
-are ordered by the newest time stamp of their parameter folders, and the
-first one whose parameters all reach T+48 wins (lib/icon_runs.py). Messages
-between full hours (tot_prec at :15, :30, :45) are left out.
+Without --run the newest complete run is taken: the run folders of the first
+forecast parameter are tried from the newest on, and the first one whose
+parameters all reach T+48 wins (lib/icon_runs.py). Files between full hours
+(tot_prec at :15, :30, :45) are left out.
 
 If the target is an existing directory, the file is written into it as
 icon-d2_<YYYYMMDDHH>.grb2; the last line printed is the absolute path of the
