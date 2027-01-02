@@ -1,5 +1,5 @@
 {
- "run": "2026123112",
+ "run": "2027010112",
  "fps": 10,
  "charts": {
   "opencharts_europe/thickness_mslp": {
@@ -71,7 +71,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "opencharts_europe/t500": {
@@ -143,7 +143,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "opencharts_europe/z500_t850": {
@@ -215,7 +215,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "opencharts_europe/t850_anomaly": {
@@ -287,7 +287,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "opencharts_europe/z850_thetae850": {
@@ -359,7 +359,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "opencharts_europe/z850_rh700": {
@@ -431,7 +431,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "opencharts_europe/z700_t700": {
@@ -503,7 +503,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "icon-d2/t2m_wind10m": {
@@ -559,7 +559,7 @@
     65,
     66
    ],
-   "run": "2027010106",
+   "run": "2027010206",
    "end": 66
   },
   "opencharts_central_europe/t2m_wind10m": {
@@ -631,7 +631,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "chmi-aladin/t2m_wind10m": {
@@ -711,7 +711,7 @@
     83,
     84
    ],
-   "run": "2027010100",
+   "run": "2027010200",
    "end": 84
   },
   "icon-d2/mountain_2000": {
@@ -767,7 +767,7 @@
     65,
     66
    ],
-   "run": "2027010106",
+   "run": "2027010206",
    "end": 66
   },
   "opencharts_central_europe/mountain_2000": {
@@ -839,7 +839,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "icon-d2/weather_summary": {
@@ -894,7 +894,7 @@
     65,
     66
    ],
-   "run": "2027010106",
+   "run": "2027010206",
    "end": 66
   },
   "opencharts_central_europe/weather_summary": {
@@ -965,7 +965,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "chmi-aladin/weather_summary": {
@@ -1044,7 +1044,7 @@
     83,
     84
    ],
-   "run": "2027010100",
+   "run": "2027010200",
    "end": 84
   },
   "icon-d2/wind10m": {
@@ -1099,7 +1099,7 @@
     65,
     66
    ],
-   "run": "2027010106",
+   "run": "2027010206",
    "end": 66
   },
   "opencharts_central_europe/wind10m": {
@@ -1170,7 +1170,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "chmi-aladin/wind10m": {
@@ -1249,7 +1249,7 @@
     83,
     84
    ],
-   "run": "2027010100",
+   "run": "2027010200",
    "end": 84
   },
   "opencharts_central_europe/inversion": {
@@ -1321,7 +1321,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "icon-d2/snow_line": {
@@ -1376,7 +1376,7 @@
     65,
     66
    ],
-   "run": "2027010106",
+   "run": "2027010206",
    "end": 66
   },
   "opencharts_central_europe/snow_line": {
@@ -1448,7 +1448,7 @@
     234,
     240
    ],
-   "run": "2026123112",
+   "run": "2027010112",
    "end": 240
   },
   "chmi-aladin/snow_line": {
@@ -1527,26 +1527,26 @@
     83,
     84
    ],
-   "run": "2027010100",
+   "run": "2027010200",
    "end": 84
   }
  },
  "series": {
   "t850": {
    "file": "austria/t850.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "t2m": {
    "file": "austria/t2m.json",
-   "version": "2026123112-2027010106-at-hu"
+   "version": "2027010112-2027010206-at-hu"
   },
   "td2m": {
    "file": "austria/td2m.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "tw2m": {
    "file": "austria/tw2m.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "heights": {
    "file": "austria/heights.json",
@@ -1554,39 +1554,39 @@
   },
   "thickness": {
    "file": "austria/thickness.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "t500": {
    "file": "austria/t500.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "rh850": {
    "file": "austria/rh850.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "rh700": {
    "file": "austria/rh700.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "thetae850": {
    "file": "austria/thetae850.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "gust10m": {
    "file": "austria/gust10m.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "precip6h": {
    "file": "austria/precip6h.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "tcc": {
    "file": "austria/tcc.json",
-   "version": "2026123112-at-hu"
+   "version": "2027010112-at-hu"
   },
   "t2m_aladin": {
    "file": "austria/t2m_aladin.json",
-   "version": "2027010100-hu"
+   "version": "2027010200-hu"
   }
  }
 }
