@@ -52,6 +52,10 @@ download: those fields are written with every value missing (a warning
 names them), and the charts of their steps say "No data available".
 Only a run of which the server has no step at all fails.
 
+The HTTP requests of ecmwf-opendata have no timeout. If the search for the
+run takes, or the raw files stay unchanged for, STALL_TIMEOUT_S, the process
+exits with 1; the next call continues with the complete groups.
+
 Example::
 
     python download_ecmwf_data.py ecmwf_2026102912.grb2
@@ -82,9 +86,12 @@ from lib.progress import Progress  # noqa: E402
 from lib.projection import PROJECTIONS  # noqa: E402
 from lib.request_plan import RequestPlan  # noqa: E402
 from lib.run_schedule import RunSchedule  # noqa: E402
+from lib.stall_watchdog import StallWatchdog  # noqa: E402
 
 STEPS = list(range(0, 144, 3)) + list(range(144, MAX_STEP + 1, 6))
 PARALLEL_REQUESTS = 4
+# Well above the pauses between the retries of the client (120 s).
+STALL_TIMEOUT_S = 600
 # The 0p1/ folder of a run appeared 9:40 h after its start, in all 7 runs read on 2026-11-09.
 SCHEDULE = RunSchedule("ecmwf_", ".grb2", timedelta(hours=12), timedelta(hours=9, minutes=30))
 
@@ -107,6 +114,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
+def file_sizes(directory: Path) -> tuple[tuple[str, int], ...]:
+    """Name and size of every file in ``directory``, as the sign of a running download."""
+    sizes = []
+    for path in sorted(directory.iterdir()):
+        # Step parts are removed by the downloader threads while this lists them.
+        with contextlib.suppress(FileNotFoundError):
+            sizes.append((path.name, path.stat().st_size))
+    return tuple(sizes)
+
+
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     if not (args.base or args.force or args.max_step != MAX_STEP) and (waiting := SCHEDULE.file_until_next_run(args.out)):
@@ -115,10 +132,11 @@ def main(argv: list[str]) -> int:
     started = time.monotonic()
     client = Client(source="ecmwf", resol="0p1")
     runs = OpenDataRuns(client, Client(source="ecmwf", resol="0p25"))
-    run = args.base or runs.latest()
-    print(f"run {run:%Y%m%d%H}", flush=True)
-    if not args.base and (notice := runs.pending_notice(run)):
-        print(notice, file=sys.stderr, flush=True)
+    with StallWatchdog("ECMWF run search", lambda: None, STALL_TIMEOUT_S):
+        run = args.base or runs.latest()
+        print(f"run {run:%Y%m%d%H}", flush=True)
+        if not args.base and (notice := runs.pending_notice(run)):
+            print(notice, file=sys.stderr, flush=True)
     out = args.out / f"ecmwf_{run:%Y%m%d%H}.grb2" if args.out.is_dir() else args.out
 
     plan = RequestPlan([s for s in STEPS if s <= args.max_step], run)
@@ -132,7 +150,8 @@ def main(argv: list[str]) -> int:
     # The progress bars of ecmwf-opendata cannot be switched off and would flood
     # the log of an agent, so stderr is muted while downloading; errors are
     # re-raised by result() after the block.
-    with open(os.devnull, "w", encoding="utf-8") as devnull, contextlib.redirect_stderr(devnull):
+    with (open(os.devnull, "w", encoding="utf-8") as devnull, contextlib.redirect_stderr(devnull),
+          StallWatchdog("ECMWF download", lambda: file_sizes(raw_dir), STALL_TIMEOUT_S)):
         # A few groups in parallel; each one already fetches its steps by byte ranges.
         progress = Progress("ECMWF download", len(plan.groups), "groups", every=0)
         with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as pool:

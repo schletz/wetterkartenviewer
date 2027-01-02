@@ -278,6 +278,10 @@ package "ECMWF IFS" {
  Fetches one request group with
  retries, step by step after a 404.
  }
+ class StallWatchdog {
+ Exits the process if a download
+ makes no progress.
+ }
  class GribCropper {
  Cuts global messages to the box
  of the windows, re-encodes them.
@@ -321,6 +325,7 @@ download_aladin ..> AladinRuns : latest(), has(), url()
 download_aladin ..> AladinWriter : write()
 AladinWriter ..> LambertPlane : grid angle
 download_ecmwf ..> RunSchedule : early return
+download_ecmwf ..> StallWatchdog : run search,\ndownload
 download_icon ..> RunSchedule : early return
 download_aladin ..> RunSchedule : early return
 download_ecmwf ..> OpenDataRuns : latest()
@@ -933,6 +938,7 @@ stderr is redirected to devnull during the group downloads (the client's progres
 | --- | --- |
 | `STEPS` | 0…141 every 3 h + 144…240 every 6 h |
 | `PARALLEL_REQUESTS = 4` | groups at once |
+| `STALL_TIMEOUT_S = 600` | `StallWatchdog` limit: once as a deadline for the run search, once for the group downloads, where `file_sizes(raw_dir)` must change |
 
 ### download_icon_d2.py
 
@@ -1029,6 +1035,10 @@ A complete raw file is kept (resumable). A group with the wrong count stays with
 | `retrieve(name, request) -> Path` | whole group; on 404 step by step without the missing steps; all steps 404 → `RuntimeError` ("not published") |
 | `_fetch`, `_fetch_steps` | one request with retries (404 raised at once) / group step by step |
 | `not_found(error)` (module) | client error is a 404 |
+
+### StallWatchdog (stall_watchdog.py)
+
+`StallWatchdog(label, probe, timeout_s, poll_s=POLL_S)`, a context manager: a daemon thread calls `probe` every `poll_s` (10) s; if the value stays unchanged for `timeout_s`, it prints `<label>: no progress …` to stdout and calls `os._exit(1)`. The process is ended because a thread blocked in a socket read cannot be cancelled. The crop and derived-field steps are not watched.
 
 ### GribCropper (grib_cropper.py)
 
@@ -1517,6 +1527,7 @@ Line: `render opencharts_europe [######..............]  30 % 390/1300 charts, 0:
 | IFS step file missing or message damaged | step left out / skipped; placeholder, warning; derived fields of the step missing; exit 0 |
 | other download error | 3 attempts, then the original exception → traceback (only `RuntimeError` is caught) |
 | aborted download | rerun skips complete raw groups / raw files |
+| IFS download hangs | no change for `STALL_TIMEOUT_S` → exit 1, the pass fails (no ICON or ALADIN in it); the next pass keeps the complete groups of the same run |
 | ICON: no complete run, `--run` too old, listing still failing after 3 attempts | `RuntimeError`/`RequestException` caught in `main`: one line on stderr, exit 1; in update_maps only a warning, the ICON window keeps its charts and video (steps recomputed) |
 | ICON file lost after retries or damaged | placeholder, warning, exit 0; network down entirely → all placeholders or no templates (exit 1) |
 | first ICON download ever failed | `encode_missing` warns and skips; layer missing in the manifest; the next call renders ICON |
@@ -1536,6 +1547,7 @@ No logging framework, no tests, no cleanup of `.part` files after an exception. 
 
 ## Pitfalls
 
+- **No timeout in ecmwf-opendata**: `multiurl` requests with `timeout=None`, partly past the client's session (`requests.get` in `multipart.py`), so a dead connection blocks forever and stops `download_loop.sh`. A session-wide timeout does not cover this; `StallWatchdog` does.
 - **Values that must stay in sync**: projection parameters (Python, TS); image size 1200×690 (chart_canvas.py, tile_videos.py, TS, CSS); `MOUNTAIN_HEIGHT_M` vs `MOUNTAIN_HEIGHTS`; `PER_STEP` vs `step_messages`; `ICON_NAMES` (with `TW_2M` → `wbt`) vs its copy in skills/synop/scripts/lib/constants.py; product names in the classes vs render_charts.py docstring (`--help`) and data/charts.md; window names in `PROJECTIONS`, `WINDOWS`/`ICON_WINDOWS`, `DEFAULTS`, TS `PROJECTIONS`; `PREFIX` vs `ICON_PREFIX`; `PREFIX` of download_chmi_aladin.py vs `ALADIN_PREFIX`; layer format TS vs Python; three profile level lists (IFS `constants.PROFILE_LEVELS`, ICON `PROFILE_LEVELS`, ALADIN `WET_BULB_LEVELS` in aladin_writer.py and aladin_products.py); `ALADIN_NAMES`, `ICON_NAMES` vs their copies in skills/synop/scripts/lib/constants.py (the copies lack `snowlmt`, `sd`, `thetaw`: the skill reads ALADIN's θw as `papt`).
 - **θe formulas**: scripts/lib/moist_air.py (GRIB field `papt`) vs src/model/moistAdiabat.ts (axis of the θe line).
 - **Series format** (point_series.py vs src/model/seriesFiles.ts, `TemperatureSeries`): encoding, key names, grid convention; `SERIES_FILES` names vs `REQUIRED`/`OPTIONAL` in src/hooks/useSeriesFiles.ts. t2m.json's ICON part must have the cells of heights.json (`cells` equal; the app drops ICON otherwise). Changing the format without changing the runs needs `point_series.py --force` (or `update_maps.py --force`), else the files stay.
